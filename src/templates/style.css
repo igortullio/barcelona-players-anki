@@ -1,0 +1,19 @@
+.card {
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  text-align: center;
+  background: #f7f7fa;
+  color: #1b1b2f;
+  padding: 16px;
+}
+.ask { font-size: 32px; margin-top: 12px; }
+.name { font-size: 34px; font-weight: 700; margin: 12px 0 4px; color: #004d98; }
+.full { font-size: 17px; opacity: .65; }
+.photo img { max-width: 260px; max-height: 320px; border-radius: 12px; margin-top: 12px; }
+hr#answer { border: none; height: 3px; width: 120px; margin: 20px auto;
+  background: linear-gradient(90deg, #004d98 50%, #a50044 50%); }
+table.info { margin: 0 auto; font-size: 22px; border-collapse: collapse; }
+table.info td { padding: 6px 8px; text-align: left; }
+table.info td:first-child { font-size: 20px; }
+
+.nightMode .card, .night_mode .card, .card.nightMode { background: #16161e; color: #e8e8f0; }
+.nightMode .name, .night_mode .name { color: #6ea8ff; }
