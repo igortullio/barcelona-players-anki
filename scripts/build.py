@@ -10,6 +10,7 @@ Photos: put a file named after the player's Wikidata ID (e.g. src/media/Q615.jpg
 and the "Photo -> Name" card is created for that player automatically.
 """
 import csv
+import random
 import sys
 from pathlib import Path
 
@@ -103,7 +104,7 @@ def build(lang, model, players, countries, positions):
                 p["name"],
                 p["given_name"],
                 p["family_name"],
-                full if full != p["name"] else "",
+                full if full != p["name"] and len(full.split()) > 1 else "",  # skip a lone given name
                 " / ".join(c[lang] for c in nat),
                 " / ".join(x[lang] for x in pos),
                 p["birth_date"],
@@ -123,6 +124,9 @@ def build(lang, model, players, countries, positions):
 def main():
     langs = sys.argv[1:] or list(LANGS)
     players = read_csv("players.csv")
+    # Random but fixed order (same seed every build), so new cards come mixed
+    # and rebuilding does not reshuffle the deck for people who already imported it.
+    random.Random(1899).shuffle(players)
     countries = {r["wikidata"]: r for r in read_csv("countries.csv")}
     positions = {r["code"]: r for r in read_csv("positions.csv")}
     model = build_model()

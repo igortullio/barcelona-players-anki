@@ -23,9 +23,8 @@ There are no "Nationality → Name" or "Position → Name" cards, because many p
 share the same answer. A card is only created when its field is filled, so the
 photo card appears only after you add a photo (see [`src/media`](src/media/README.md)).
 
-New cards come in order of how well known the player is (number of Wikipedia
-languages with an article about them), so you start with Messi and Cruyff, not
-with a reserve from 1910.
+New cards come in a random order (the same in every build, so updating the deck
+does not reshuffle it).
 
 ## Download
 
@@ -88,7 +87,9 @@ player*. A few filters are applied automatically:
 - players who look like they belong to Barcelona S.C. (Ecuador), which Wikidata
   often mixes up with FC Barcelona, are skipped;
 - nationality uses *country for sport* when available, otherwise citizenship;
-- detailed positions are grouped into four.
+- detailed positions are grouped into four;
+- the player's name is the title of their English (or Spanish) Wikipedia
+  article, which is watched more closely than the Wikidata label.
 
 Found a mistake? Prefer fixing it on Wikidata, so everyone benefits. For a fix
 that only this deck needs, add a row to `src/data/overrides.csv` (only the

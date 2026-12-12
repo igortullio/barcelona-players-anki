@@ -6,7 +6,7 @@ Usage: python scripts/fetch_wikidata.py
 Rows listed in src/data/excluded.csv are skipped, and values in
 src/data/overrides.csv replace what Wikidata says, so manual fixes survive a refresh.
 """
-import csv, sys, time, unicodedata
+import csv, re, sys, time, unicodedata
 
 import requests
 from collections import defaultdict
@@ -86,8 +86,8 @@ def main():
     overrides = {r["wikidata"]: r for r in read_csv("overrides.csv")}
 
     print("players...")
-    people = sparql(f"""SELECT ?p ?sex ?birth ?links ?birthname {" ".join("?p_" + l for l in LANGS)} WHERE {{ {BASE}
-      OPTIONAL {{ ?p wdt:P21 ?sex }} OPTIONAL {{ ?p wdt:P1477 ?birthname }} OPTIONAL {{ ?p wdt:P569 ?birth }} OPTIONAL {{ ?p wikibase:sitelinks ?links }} {labels("p")} }}""")
+    people = sparql(f"""SELECT ?p ?sex ?birth ?birthname {" ".join("?p_" + l for l in LANGS)} WHERE {{ {BASE}
+      OPTIONAL {{ ?p wdt:P21 ?sex }} OPTIONAL {{ ?p wdt:P1477 ?birthname }} OPTIONAL {{ ?p wdt:P569 ?birth }} {labels("p")} }}""")
     print("stints...")
     stints = sparql(f"SELECT ?p ?start ?end WHERE {{ {BASE} OPTIONAL {{ ?st pq:P580 ?start }} OPTIONAL {{ ?st pq:P582 ?end }} }}")
     print("names...")
@@ -101,6 +101,9 @@ def main():
         nat[prop] = sparql(f"SELECT DISTINCT ?p ?x {' '.join('?x_' + l for l in LANGS)} WHERE {{ {BASE} ?p wdt:{prop} ?x . {labels('x')} }}")
     print("positions...")
     positions = sparql(f"SELECT DISTINCT ?p ?x ?x_en WHERE {{ {BASE} ?p wdt:P413 ?x . OPTIONAL {{ ?x rdfs:label ?x_en FILTER(lang(?x_en)='en') }} }}")
+    print("Wikipedia titles...")
+    titles = sparql(f"""SELECT ?p ?wiki ?title WHERE {{ {BASE} ?a schema:about ?p ; schema:isPartOf ?wiki ; schema:name ?title .
+      FILTER(?wiki IN (<https://en.wikipedia.org/>, <https://es.wikipedia.org/>)) }}""")
     print("Barcelona S.C. links...")
     bsc = {r["p"] for r in sparql(f"SELECT DISTINCT ?p WHERE {{ {BASE} ?p wdt:P54 wd:{BARCELONA_SC} . }}")}
 
@@ -108,6 +111,10 @@ def main():
     person = {}
     for r in people:
         person.setdefault(r["p"], r)
+    title = defaultdict(dict)
+    for r in titles:
+        lang = r["wiki"].split("//")[1].split(".")[0]
+        title[r["p"]][lang] = re.sub(r"\s*\(.*\)$", "", r["title"]).strip()  # "Nano (footballer, born 1984)" -> "Nano"
     years = defaultdict(list)
     for r in stints:
         if r.get("start"):
@@ -155,7 +162,8 @@ def main():
             dropped["women's team"] += 1; continue
         if "Q736" in pc.get("P27", []) or (qid in bsc and not years[qid]):
             dropped["likely Barcelona S.C. (Ecuador)"] += 1; continue
-        name = r.get("p_en") or r.get("p_es") or r.get("p_pt")
+        # Wikipedia titles are watched more closely than Wikidata labels, so they win.
+        name = title[qid].get("en") or title[qid].get("es") or r.get("p_en") or r.get("p_es") or r.get("p_pt")
         if not name or name == qid:
             dropped["no name"] += 1; continue
         parts = name_parts.get(qid, {"given": [], "family": []})
@@ -169,10 +177,9 @@ def main():
             "full_name": r.get("birthname", ""),
             "nationality": ";".join(nationality),
             "position": ";".join(sorted(player_pos[qid], key=order.index)),
-            "birth_date": r.get("birth", "")[:10],
+            "birth_date": r.get("birth", "")[:10] if r.get("birth", "")[:4].isdigit() else "",
             "first_year": min(starts) if starts else "",
             "last_year": (max(ends) if ends and len(ends) == len(starts) else "") if starts else "",
-            "sitelinks": int(r.get("links", 0)),
         }
         row.update({k: v for k, v in overrides.get(qid, {}).items() if k in row and v})
         if not is_latin(row["full_name"]):
@@ -183,7 +190,7 @@ def main():
             row["full_name"] = " ".join(x for x in (row["given_name"], row["family_name"]) if x)
         rows.append(row)
 
-    rows.sort(key=lambda x: (-int(x["sitelinks"]), x["name"]))
+    rows.sort(key=lambda x: (x["name"], x["wikidata"]))
     used = {c for row in rows for c in row["nationality"].split(";") if c}
 
     fields = list(rows[0])
