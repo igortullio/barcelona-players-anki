@@ -77,6 +77,18 @@ def tag_word(text):
     return "".join(ch for ch in text.replace(" ", "_") if ch.isalnum() or ch in "_-")
 
 
+SKIP = {"reserve", "other_club", "not_listed"}  # see scripts/verify_wikipedia.py
+
+
+def verification():
+    path = SRC / "data" / "verification.csv"
+    status = {r["wikidata"]: r["status"] for r in read_csv("verification.csv")} if path.exists() else {}
+    for r in read_csv("overrides.csv"):  # manual verdicts win
+        if r.get("status"):
+            status[r["wikidata"]] = r["status"]
+    return status
+
+
 def build(lang, model, players, countries, positions):
     deck = genanki.Deck(DECK_IDS[lang], DECK_NAMES[lang])
     media = []
@@ -97,6 +109,8 @@ def build(lang, model, players, countries, positions):
             tags.append(f"BCN::Decade::{int(p['first_year']) // 10 * 10}s")
         if not photo:
             tags.append("BCN::NoPhoto")
+        if p.get("status") == "unverified":
+            tags.append("BCN::Unverified")
         deck.add_note(PlayerNote(
             model=model,
             fields=[
@@ -123,7 +137,11 @@ def build(lang, model, players, countries, positions):
 
 def main():
     langs = sys.argv[1:] or list(LANGS)
-    players = read_csv("players.csv")
+    status = verification()
+    players = [dict(p, status=status.get(p["wikidata"], "unverified")) for p in read_csv("players.csv")]
+    skipped = [p for p in players if p["status"] in SKIP]
+    players = [p for p in players if p["status"] not in SKIP]
+    print(f"Skipping {len(skipped)} players that Wikipedia does not list in Barcelona's first team")
     # Random but fixed order (same seed every build), so new cards come mixed
     # and rebuilding does not reshuffle the deck for people who already imported it.
     random.Random(1899).shuffle(players)

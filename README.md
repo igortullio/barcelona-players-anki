@@ -43,6 +43,8 @@ Use them in the browser or to create filtered decks:
 - `BCN::Position::Goalkeeper`, `BCN::Position::Forward`, …
 - `BCN::Decade::1990s` – decade the player joined (when known)
 - `BCN::NoPhoto` – players still without a photo
+- `BCN::Unverified` – players Wikipedia could not confirm (no English or Spanish
+  article with a career infobox, mostly from the club's early years)
 
 Example: a filtered deck with `tag:BCN::Decade::2010s tag:BCN::Position::Forward`.
 
@@ -52,11 +54,13 @@ Example: a filtered deck with `tag:BCN::Decade::2010s tag:BCN::Position::Forward
 src/data/players.csv     one row per player (generated from Wikidata)
 src/data/countries.csv   country names in each language
 src/data/positions.csv   position names in each language
+src/data/verification.csv  Wikipedia check of each player (see below)
 src/data/excluded.csv    players to skip (wrong data in Wikidata)
 src/data/overrides.csv   manual fixes that win over Wikidata
 src/media/               player photos, named <WikidataID>.jpg
 src/templates/           card templates and CSS
 scripts/fetch_wikidata.py  refreshes the CSVs from Wikidata
+scripts/verify_wikipedia.py checks every player against Wikipedia
 scripts/build.py           builds build/Barcelona_Players_<lang>.apkg
 ```
 
@@ -73,6 +77,7 @@ public endpoint is rate limited):
 
 ```bash
 python scripts/fetch_wikidata.py
+python scripts/verify_wikipedia.py   # ~20 more minutes
 ```
 
 ## Data and corrections
@@ -91,9 +96,18 @@ player*. A few filters are applied automatically:
 - the player's name is the title of their English (or Spanish) Wikipedia
   article, which is watched more closely than the Wikidata label.
 
+Wikidata also links many players to FC Barcelona who never played for the
+first team (reserve and youth players, other sections of the club, players of
+Barcelona S.C.). `verify_wikipedia.py` reads the senior career in each player's
+English (or Spanish) Wikipedia article and keeps only those whose career lists
+FC Barcelona. Note that Wikipedia infoboxes count league games, so a reserve
+player whose only first-team games were in the cup is left out. Players without
+an article are kept and tagged `BCN::Unverified`.
+
 Found a mistake? Prefer fixing it on Wikidata, so everyone benefits. For a fix
 that only this deck needs, add a row to `src/data/overrides.csv` (only the
-columns you fill are replaced) or `src/data/excluded.csv`, then run the fetch
+columns you fill are replaced; `status` = `first` forces a player in, `reserve`
+leaves them out) or `src/data/excluded.csv`, then run the fetch
 script again.
 
 ---
